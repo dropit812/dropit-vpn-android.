@@ -14,7 +14,9 @@ public final class VpnApp extends Application {
     volatile String activeRegion="";
     volatile Tunnel.State state=Tunnel.State.DOWN;
     volatile boolean busy=false;
-    final Tunnel tunnel=new Tunnel(){public String getName(){return "dropit";} public void onStateChange(State s){state=s;if(s==State.DOWN)activeRegion="";}};
+    volatile long connectedSince=0;
+    void recordState(Tunnel.State s){if(s==Tunnel.State.UP){if(connectedSince==0)connectedSince=android.os.SystemClock.elapsedRealtime();}else if(s==Tunnel.State.DOWN){connectedSince=0;}state=s;}
+    final Tunnel tunnel=new Tunnel(){public String getName(){return "dropit";} public void onStateChange(State s){recordState(s);if(s==State.DOWN)activeRegion="";}};
     @Override public void onCreate(){super.onCreate();vault=new Vault(this);}
     GoBackend backend(){if(backend==null)backend=new GoBackend(this);return backend;}
     static Config parse(String text)throws Exception {return Config.parse(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));}
@@ -22,8 +24,8 @@ public final class VpnApp extends Application {
         String raw=vault.get(region); if(raw==null)throw new IllegalStateException("missing profile");
         Config config=parse(raw); GoBackend b=backend();
         if(b.getState(tunnel)==Tunnel.State.UP)b.setState(tunnel,Tunnel.State.DOWN,null);
-        state=b.setState(tunnel,Tunnel.State.UP,config); if(state==Tunnel.State.UP)activeRegion=region;
+        recordState(b.setState(tunnel,Tunnel.State.UP,config)); if(state==Tunnel.State.UP)activeRegion=region;
     }
-    void disconnect()throws Exception {state=backend().setState(tunnel,Tunnel.State.DOWN,null);activeRegion="";}
-    void refresh()throws Exception {if(backend!=null){state=backend.getState(tunnel);if(state==Tunnel.State.DOWN)activeRegion="";}}
+    void disconnect()throws Exception {recordState(backend().setState(tunnel,Tunnel.State.DOWN,null));activeRegion="";}
+    void refresh()throws Exception {if(backend!=null){recordState(backend.getState(tunnel));if(state==Tunnel.State.DOWN)activeRegion="";}}
 }
