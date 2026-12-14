@@ -9,7 +9,7 @@ public final class MainActivity extends Activity {
  @Override protected void onStart(){super.onStart();h.post(tick);}@Override protected void onStop(){h.removeCallbacks(tick);super.onStop();}
  boolean hasSession(){return getSharedPreferences("vault",0).contains("session");} int dp(float d){return (int)(d*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable shape(int color,int r,int border){GradientDrawable x=new GradientDrawable();x.setColor(color);x.setCornerRadius(dp(r));if(border!=0)x.setStroke(dp(1),border);return x;}
- LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+ LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  TextView text(String s,int z,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
  void add(LinearLayout l,View v,int gap){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(gap);l.addView(v,p);}
  Button button(String s,boolean primary,Runnable action){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setTextSize(15);b.setMinHeight(dp(52));b.setTextColor(primary?WHITE:TEAL);b.setBackground(shape(primary?TEAL:WHITE,18,primary?0:LINE));b.setOnClickListener(v->action.run());return b;}
