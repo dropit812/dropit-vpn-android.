@@ -26,13 +26,15 @@ final class Pairing {
     }
     static String token(VpnApp app)throws Exception {String t=app.vault.get("session");if(t==null)throw new ApiError(401);return t;}
     static JSONObject refresh(VpnApp app)throws Exception {JSONObject a=request("me",null,token(app));app.account=a;return a;}
-    static void fetch(VpnApp app)throws Exception {
+    static void fetch(VpnApp app,String region)throws Exception {
+        if(!"de".equals(region)&&!"nl".equals(region))
+            throw new IOException("region");
         JSONObject s=refresh(app).getJSONObject("subscription");long now=System.currentTimeMillis()/1000;
         if(!"ACTIVE".equals(s.getString("status"))||s.optLong("expires_at")<=now)throw new ApiError(403);
-        JSONObject p=request("profile/wireguard",new JSONObject(),token(app));
+        JSONObject p=request("nl".equals(region)?"profile/wireguard/nl":"profile/wireguard",new JSONObject(),token(app));
         if(!"wireguard".equals(p.getString("protocol"))||!"OK".equals(p.getString("status"))||p.getLong("expires_at")<=now)throw new IOException("profile");
-        String raw=p.getString("config");VpnApp.parse(raw);app.vault.put("server",raw);
+        String raw=p.getString("config");VpnApp.parse(raw);app.vault.put(region,raw);
     }
     static String outline(VpnApp app)throws Exception {JSONObject p=request("profile",new JSONObject(),token(app));String k=p.getString("key");if(!k.startsWith("ss://")||p.getLong("expires_at")<=System.currentTimeMillis()/1000)throw new IOException("profile");return k;}
-    static void logout(VpnApp app)throws Exception {try{request("auth/logout",new JSONObject(),token(app));}finally{app.vault.remove("session");app.vault.remove("server");app.account=null;}}
+    static void logout(VpnApp app)throws Exception {try{request("auth/logout",new JSONObject(),token(app));}finally{app.vault.remove("session");app.vault.remove("server");app.vault.remove("de");app.vault.remove("nl");app.account=null;}}
 }

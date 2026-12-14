@@ -56,10 +56,42 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
  }
  LinearLayout rowCard(String icon,String title,String sub,Runnable action){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(9),dp(12),dp(9));row.setMinimumHeight(dp(58));row.setBackground(shape(WHITE,14,LINE));Icon v=new Icon(icon,TEAL);v.setBackground(shape(0xffe0f7f0,10,0));row.addView(v,new LinearLayout.LayoutParams(dp(32),dp(32)));LinearLayout labels=col();labels.setPadding(dp(10),0,dp(4),0);add(labels,text(title,14,INK,true),0);if(!sub.isEmpty())add(labels,text(sub,12,MUTED,false),3);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));row.addView(new Icon("arrow",INK),new LinearLayout.LayoutParams(dp(24),dp(24)));row.setOnClickListener(x->action.run());return row;}
  void heading(String icon,String title,String sub){LinearLayout h=col();h.setGravity(Gravity.CENTER);Icon i=new Icon(icon,TEAL);i.setBackground(shape(0xffd8f6ee,22,0));h.addView(i,new LinearLayout.LayoutParams(dp(60),dp(60)));TextView a=text(title,22,INK,true);a.setGravity(Gravity.CENTER);add(h,a,12);TextView b=text(sub,14,MUTED,false);b.setGravity(Gravity.CENTER);add(h,b,7);add(body,h,18);}
+
+ String selectedRegion(){
+    String r=getPreferences(0).getString("region","de");
+    return "nl".equals(r)?"nl":"de";
+ }
+
+ String regionName(String r){
+    return "nl".equals(r)?
+        tr("Нидерланды","Netherlands"):
+        tr("Германия","Germany");
+ }
+
+ String displayedRegion(){
+    if(app.state==Tunnel.State.UP &&
+       ("de".equals(app.activeRegion)||
+        "nl".equals(app.activeRegion)))
+        return app.activeRegion;
+    return selectedRegion();
+ }
+
+ void selectRegion(String region){
+    if(app.busy)return;
+    if(app.state==Tunnel.State.UP){
+        toast(tr("Сначала отключите VPN",
+                 "Disconnect VPN first"));
+        return;
+    }
+    getPreferences(0).edit()
+        .putString("region",region).apply();
+    show("home");
+ }
+
  void home(){
   FrameLayout orbit=new FrameLayout(this);ImageView map=new ImageView(this);map.setImageResource(R.drawable.world_dots);map.setScaleType(ImageView.ScaleType.FIT_CENTER);orbit.addView(map,new FrameLayout.LayoutParams(-1,-1));power=new PowerView();power.setContentDescription(tr("Подключить или отключить VPN","Connect or disconnect VPN"));power.setOnClickListener(v->toggle());orbit.addView(power,new FrameLayout.LayoutParams(dp(166),dp(166),Gravity.CENTER));body.addView(orbit,new LinearLayout.LayoutParams(-1,dp(218)));
   status=text("",20,INK,true);status.setGravity(Gravity.CENTER);add(body,status,0);actionText=text("",12,MUTED,false);actionText.setGravity(Gravity.CENTER);add(body,actionText,5);elapsed=text("",12,TEAL,true);elapsed.setGravity(Gravity.CENTER);add(body,elapsed,5);
-  add(body,rowCard("layers",tr("Сервер DROPIT","DROPIT server"),tr("Регион назначается сервером","Region assigned by server"),()->show("servers")),18);
+  add(body,rowCard("layers",regionName(displayedRegion()),"WireGuard",()->show("servers")),18);
   LinearLayout stats=new LinearLayout(this);stats.addView(speedCard(false),new LinearLayout.LayoutParams(0,dp(68),1));LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(68),1);right.leftMargin=dp(8);stats.addView(speedCard(true),right);add(body,stats,8);
   if(!hasSession())add(body,button(tr("Войти","Log in"),true,()->show("activation")),16);
  }
@@ -73,8 +105,19 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
  }
  void activation(){heading("key",tr("Введите код входа","Enter sign-in code"),tr("Получите /app_login в Telegram. Код действует 5 минут.","Get /app_login in Telegram. The code expires in 5 minutes."));add(body,button(tr("Открыть Telegram-бот","Open Telegram bot"),false,()->open("https://t.me/dropit_vpn_bot")),24);EditText input=new EditText(this);input.setSingleLine(true);input.setHint(tr("Код из Telegram","Telegram code"));input.setInputType(129);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});input.setPadding(dp(14),dp(10),dp(14),dp(10));input.setBackground(shape(WHITE,14,LINE));add(body,input,14);add(body,button(tr("Активировать","Activate"),true,()->{if(app.busy||app.state==Tunnel.State.UP){toast(tr("Сначала отключите VPN","Disconnect VPN first"));return;}String code=input.getText().toString().trim();if(code.isEmpty()){toast(tr("Введите код","Enter code"));return;}input.setText("");task(()->{Pairing.login(app,code);runOnUiThread(()->{page="home";getPreferences(0).edit().putBoolean("welcomed",true).apply();});},true);}),12);}
 
- void servers(){LinearLayout filters=new LinearLayout(this);String[] keys={"all","favorites","recent"};String[] labels={tr("Все","All"),tr("Избранное","Favorites"),tr("Недавние","Recent")};for(int i=0;i<3;i++){final String key=keys[i];Button b=button(labels[i],serverFilter.equals(key),()->{serverFilter=key;show("servers");});b.setTextSize(11);b.setMinHeight(0);filters.addView(b,new LinearLayout.LayoutParams(0,dp(38),1));}add(body,filters,8);if(!serverFilter.equals("all")){add(body,text(tr("Список пока недоступен","List not available yet"),14,MUTED,false),20);return;}add(body,text(tr("Рекомендуемый","Recommended"),14,INK,true),20);add(body,rowCard("shield","WireGuard",tr("Назначается автоматически","Automatically assigned"),()->show("home")),8);add(body,text(tr("Все протоколы","All protocols"),14,INK,true),20);add(body,card("Outline",tr("Ключ доступен через API. В этой версии нужен отдельный клиент Outline.","Key available via API. This version requires the separate Outline client.")),12);add(body,button(tr("Получить ключ Outline","Get Outline key"),false,()->task(()->{String k=Pairing.outline(app);runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle("Outline").setMessage(tr("Скопируйте ключ в официальный клиент Outline. Не передавайте его другим.","Copy the key into the official Outline client. Do not share it.")).setPositiveButton(tr("Копировать","Copy"),(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);ClipData clip=ClipData.newPlainText("Outline",k);if(Build.VERSION.SDK_INT>=24){PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(extras);}cm.setPrimaryClip(clip);}).setNegativeButton(tr("Закрыть","Close"),null).show();});},false)),12);}
- void account(){heading("user",tr("Мой аккаунт","My Account"),subscriptionLabel());add(body,rowCard("card",tr("Подписка","Subscription"),tr("Управление тарифом","Manage your plan"),()->show("plans")),18);add(body,rowCard("key",tr("Код активации","Activation Code"),tr("Войти через Telegram","Sign in via Telegram"),()->show("activation")),6);add(body,rowCard("settings",tr("Настройки","App Settings"),tr("Язык и параметры","Language and preferences"),()->show("settings")),6);add(body,rowCard("shield",tr("Конфиденциальность","Privacy"),tr("Данные и разрешения","Data and permissions"),()->new AlertDialog.Builder(this).setTitle(tr("Конфиденциальность","Privacy")).setMessage(tr("Для VPN требуется системное разрешение. Токен хранится с шифрованием Android Keystore.","VPN requires system consent. The token is encrypted using Android Keystore.")).setPositiveButton("OK",null).show()),6);add(body,rowCard("help",tr("Поддержка","Support"),tr("Помощь и связь","Help and contact"),()->show("help")),6);add(body,rowCard("info",tr("О приложении","About"),"0.4.3 · BETA",()->new AlertDialog.Builder(this).setTitle("DROPIT VPN").setMessage("0.4.3 · BETA").setPositiveButton("OK",null).show()),6);}
+ void servers(){LinearLayout filters=new LinearLayout(this);String[] keys={"all","favorites","recent"};String[] labels={tr("Все","All"),tr("Избранное","Favorites"),tr("Недавние","Recent")};for(int i=0;i<3;i++){final String key=keys[i];Button b=button(labels[i],serverFilter.equals(key),()->{serverFilter=key;show("servers");});b.setTextSize(11);b.setMinHeight(0);filters.addView(b,new LinearLayout.LayoutParams(0,dp(38),1));}add(body,filters,8);if(!serverFilter.equals("all")){add(body,text(tr("Список пока недоступен","List not available yet"),14,MUTED,false),20);return;}add(body,text(tr("Рекомендуемый","Recommended"),14,INK,true),20);add(body,rowCard("shield",
+        tr("Германия","Germany"),
+        selectedRegion().equals("de")?
+            tr("Выбран · WireGuard","Selected · WireGuard"):
+            "WireGuard",
+        ()->selectRegion("de")),8);
+    add(body,rowCard("shield",
+        tr("Нидерланды","Netherlands"),
+        selectedRegion().equals("nl")?
+            tr("Выбран · Закрытая бета","Selected · Private beta"):
+            tr("WireGuard · Закрытая бета","WireGuard · Private beta"),
+        ()->selectRegion("nl")),8);add(body,text(tr("Все протоколы","All protocols"),14,INK,true),20);add(body,card("Outline",tr("Ключ доступен через API. В этой версии нужен отдельный клиент Outline.","Key available via API. This version requires the separate Outline client.")),12);add(body,button(tr("Получить ключ Outline","Get Outline key"),false,()->task(()->{String k=Pairing.outline(app);runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle("Outline").setMessage(tr("Скопируйте ключ в официальный клиент Outline. Не передавайте его другим.","Copy the key into the official Outline client. Do not share it.")).setPositiveButton(tr("Копировать","Copy"),(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);ClipData clip=ClipData.newPlainText("Outline",k);if(Build.VERSION.SDK_INT>=24){PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(extras);}cm.setPrimaryClip(clip);}).setNegativeButton(tr("Закрыть","Close"),null).show();});},false)),12);}
+ void account(){heading("user",tr("Мой аккаунт","My Account"),subscriptionLabel());add(body,rowCard("card",tr("Подписка","Subscription"),tr("Управление тарифом","Manage your plan"),()->show("plans")),18);add(body,rowCard("key",tr("Код активации","Activation Code"),tr("Войти через Telegram","Sign in via Telegram"),()->show("activation")),6);add(body,rowCard("settings",tr("Настройки","App Settings"),tr("Язык и параметры","Language and preferences"),()->show("settings")),6);add(body,rowCard("shield",tr("Конфиденциальность","Privacy"),tr("Данные и разрешения","Data and permissions"),()->new AlertDialog.Builder(this).setTitle(tr("Конфиденциальность","Privacy")).setMessage(tr("Для VPN требуется системное разрешение. Токен хранится с шифрованием Android Keystore.","VPN requires system consent. The token is encrypted using Android Keystore.")).setPositiveButton("OK",null).show()),6);add(body,rowCard("help",tr("Поддержка","Support"),tr("Помощь и связь","Help and contact"),()->show("help")),6);add(body,rowCard("info",tr("О приложении","About"),"0.4.4 · BETA",()->new AlertDialog.Builder(this).setTitle("DROPIT VPN").setMessage("0.4.4 · BETA").setPositiveButton("OK",null).show()),6);}
  void settings(){heading("settings",tr("Настройки","App Settings"),tr("Язык приложения","App language"));add(body,button("Русский",!en,()->language(false)),12);add(body,button("English",en,()->language(true)),8);if(hasSession()){add(body,button(tr("Обновить подписку","Refresh subscription"),false,()->task(()->Pairing.refresh(app),true)),12);add(body,button(tr("Выйти из всех сессий","Sign out of all sessions"),false,()->new AlertDialog.Builder(this).setMessage(tr("Завершить все сессии приложения?","Revoke all app sessions?")).setPositiveButton(tr("Выйти","Sign out"),(d,w)->task(()->{app.disconnect();Pairing.logout(app);},true)).setNegativeButton(tr("Отмена","Cancel"),null).show()),8);}add(body,button(tr("Приветственный экран","Welcome screen"),false,()->show("welcome")),12);}
  void language(boolean v){en=v;getPreferences(0).edit().putBoolean("english",v).apply();show(page);}
  void help(){heading("help",tr("Чем можем помочь?","How can we help?"),tr("Ответы на вопросы и связь с нашей командой.","Get answers and contact our support team."));add(body,rowCard("card",tr("Центр помощи","Help Center"),tr("Инструкции и ответы","Guides and common questions"),()->open("https://t.me/dropitvpn")),24);add(body,rowCard("help",tr("Сообщить о проблеме","Report a Problem"),tr("Используйте /support в боте","Use /support in the bot"),()->open("https://t.me/dropit_vpn_bot")),7);add(body,rowCard("user",tr("Связаться с поддержкой","Contact Support"),"@dropit_vpn_bot",()->open("https://t.me/dropit_vpn_bot")),7);}
@@ -82,9 +125,19 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
  void login(){if(app.busy||app.state==Tunnel.State.UP){toast(tr("Сначала отключите VPN","Disconnect VPN first"));return;}EditText input=new EditText(this);input.setSingleLine(true);input.setHint(tr("Код из Telegram","Telegram code"));input.setInputType(129);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});new AlertDialog.Builder(this).setTitle(tr("Авторизация","Sign in")).setMessage(tr("Отправьте /app_login в боте и введите свежий код.","Send /app_login in the bot and enter the fresh code.")).setView(input).setNeutralButton(tr("Открыть бот","Open bot"),(d,w)->open("https://t.me/dropit_vpn_bot")).setNegativeButton(tr("Отмена","Cancel"),null).setPositiveButton(tr("Войти","Sign in"),(d,w)->{String code=input.getText().toString().trim();input.setText("");task(()->Pairing.login(app,code),true);}).show();}
  void update(){if(status==null)return;boolean up=app.state==Tunnel.State.UP;status.setText(app.busy?tr("Выполняется…","Working…"):up?tr("Подключено","Connected"):tr("Не подключено","Disconnected"));status.setTextColor(up?TEAL:INK);power.setEnabled(!app.busy);int mode=up?1:0;if(mode!=powerMode){powerMode=mode;power.up=up;power.invalidate();}long sec=up&&app.connectedSince>0?Math.max(0,(SystemClock.elapsedRealtime()-app.connectedSince)/1000):0;elapsed.setText(String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60));sampleSpeed();actionText.setText(up?tr("Туннель активен · интернет не проверен","Tunnel active · internet not verified"):tr("Нажмите для подключения","Tap to connect"));}
  void toggle(){if(app.busy)return;if(app.state==Tunnel.State.UP){task(()->app.disconnect(),true);return;}if(!hasSession()){login();return;}new AlertDialog.Builder(this).setTitle(tr("Разрешение VPN","VPN permission")).setMessage(tr("DROPIT VPN направляет трафик через зашифрованный туннель согласно серверному профилю.","DROPIT VPN routes traffic through an encrypted tunnel according to the server profile.")).setNegativeButton(tr("Отмена","Cancel"),null).setPositiveButton(tr("Продолжить","Continue"),(d,w)->{Intent i=VpnService.prepare(this);if(i!=null)startActivityForResult(i,10);else connect();}).show();}
- void connect(){task(()->{Pairing.fetch(app);try{app.connect("server");}finally{app.vault.remove("server");}},true);}
+ void connect(){
+        final String region=selectedRegion();
+        task(()->{
+            try{
+                Pairing.fetch(app,region);
+                app.connect(region);
+            }finally{
+                app.vault.remove(region);
+            }
+        },true);
+    }
  @Override protected void onActivityResult(int r,int s,Intent d){super.onActivityResult(r,s,d);if(r==10&&s==RESULT_OK)connect();}
  interface Work{void run()throws Exception;}
- void task(Work w,boolean notify){if(app.busy)return;app.busy=true;update();app.worker.execute(()->{String msg=tr("Готово","Done");try{w.run();}catch(Pairing.ApiError e){if(e.status==401){app.vault.remove("session");app.account=null;}msg=e.status==401?tr("Код или сессия истекли. Войдите снова.","Code or session expired. Sign in again."):e.status==403?tr("Нужна активная подписка","Active subscription required"):tr("API недоступен: ","API unavailable: ")+e.status;}catch(Exception|LinkageError e){msg=tr("Ошибка сети или профиля","Network or profile error");}finally{try{app.refresh();}catch(Exception ignored){}app.busy=false;}final String m=msg;runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){if(notify)toast(m);show(page);}});});}
+ void task(Work w,boolean notify){if(app.busy)return;app.busy=true;update();app.worker.execute(()->{String msg=tr("Готово","Done");try{w.run();}catch(Pairing.ApiError e){if(e.status==401){app.vault.remove("session");app.account=null;}msg=e.status==401?tr("Код или сессия истекли. Войдите снова.","Code or session expired. Sign in again."):e.status==403?tr("Нет доступа к серверу или активной подписки","Server access or active subscription required"):tr("API недоступен: ","API unavailable: ")+e.status;}catch(Exception|LinkageError e){msg=tr("Ошибка сети или профиля","Network or profile error");}finally{try{app.refresh();}catch(Exception ignored){}app.busy=false;}final String m=msg;runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){if(notify)toast(m);show(page);}});});}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
 }
