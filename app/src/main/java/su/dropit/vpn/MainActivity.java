@@ -5,7 +5,9 @@ public final class MainActivity extends Activity {
  private VpnApp app; private LinearLayout body; private TextView status; private Button power; private String page="home"; private boolean en; private final Handler h=new Handler(Looper.getMainLooper());
  private final Runnable tick=new Runnable(){public void run(){update();h.postDelayed(this,700);}};
  String tr(String ru,String eng){return en?eng:ru;}
- @Override public void onCreate(Bundle b){super.onCreate(b);app=(VpnApp)getApplication();en=getPreferences(0).getBoolean("english",!java.util.Locale.getDefault().getLanguage().equals("ru"));getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);show("home");if(hasSession())task(()->Pairing.refresh(app),false);}
+ @Override public void onCreate(Bundle b){super.onCreate(b);app=(VpnApp)getApplication();en=getPreferences(0).getBoolean("english",!java.util.Locale.getDefault().getLanguage().equals("ru"));if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);
+}show("home");if(hasSession())task(()->Pairing.refresh(app),false);}
  @Override protected void onStart(){super.onStart();h.post(tick);}@Override protected void onStop(){h.removeCallbacks(tick);super.onStop();}
  boolean hasSession(){return getSharedPreferences("vault",0).contains("session");} int dp(float d){return (int)(d*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable shape(int color,int r,int border){GradientDrawable x=new GradientDrawable();x.setColor(color);x.setCornerRadius(dp(r));if(border!=0)x.setStroke(dp(1),border);return x;}
