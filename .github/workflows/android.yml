@@ -4,15 +4,31 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Check preinstalled Android SDK
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          test -d "$SDK"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --version
+          if [ ! -f "$SDK/platforms/android-36/android.jar" ] || [ ! -x "$SDK/build-tools/36.0.0/aapt2" ]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses
+            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+            set -o pipefail
+          fi
+          test -f "$SDK/platforms/android-36/android.jar"
+          test -x "$SDK/build-tools/36.0.0/aapt2"
+          echo "ANDROID SDK READY"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
