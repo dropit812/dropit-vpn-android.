@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'su.dropit.vpn'
     compileSdk 36
-    defaultConfig { applicationId 'su.dropit.vpn'; minSdk 26; targetSdk 36; versionCode 5; versionName '0.4.1' }
+    defaultConfig { applicationId 'su.dropit.vpn'; minSdk 26; targetSdk 36; versionCode 6; versionName '0.4.2' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17; coreLibraryDesugaringEnabled true }
     signingConfigs {
         if (System.getenv('UPLOAD_KEYSTORE')) {
