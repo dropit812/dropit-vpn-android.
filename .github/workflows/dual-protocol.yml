@@ -156,6 +156,12 @@ jobs:
 
           echo "OUTLINE VPN SERVICE INTEGRATED"
 
+      - name: Integrate Outline controller and UI
+        shell: bash
+        run: |
+          cp experimental/outline/OutlineController.java app/src/main/java/su/dropit/vpn/
+          python3 experimental/outline/integrate.py
+
       - name: Prepare Android SDK
         shell: bash
         run: |

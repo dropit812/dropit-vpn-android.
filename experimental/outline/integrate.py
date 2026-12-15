@@ -1,0 +1,209 @@
+from pathlib import Path
+
+base = Path("app/src/main/java/su/dropit/vpn")
+
+a = base / "MainActivity.java"
+v = base / "VpnApp.java"
+p = base / "Pairing.java"
+g = Path("app/build.gradle")
+
+activity = a.read_text()
+vpn = v.read_text()
+pairing = p.read_text()
+gradle = g.read_text()
+
+def replace(text, old, new):
+    if text.count(old) != 1:
+        raise SystemExit(
+            "SOURCE MISMATCH: " + old[:80])
+    return text.replace(old, new, 1)
+
+block = """
+ void outlineToggle(){
+    if(app.busy)return;
+
+    if(OutlineController.active()){
+        task(()->OutlineController.disconnect(app),true);
+        return;
+    }
+
+    if(!hasSession()){
+        login();
+        return;
+    }
+
+    Intent permission=VpnService.prepare(this);
+
+    if(permission!=null){
+        startActivityForResult(permission,11);
+    }else{
+        connectOutline();
+    }
+ }
+
+ void connectOutline(){
+    resetRecovery();
+
+    task(()->{
+        String key=Pairing.outline(app);
+
+        if(app.state==Tunnel.State.UP)
+            app.disconnect();
+
+        OutlineController.connect(app,key);
+    },true);
+
+    show("home");
+ }
+
+"""
+
+activity = replace(
+    activity,
+    " void selectRegion(String region){",
+    block + " void selectRegion(String region){"
+)
+
+activity = replace(
+    activity,
+    "void selectRegion(String region){\n    if(app.busy)return;",
+    """void selectRegion(String region){
+    if(app.busy)return;
+
+    if(OutlineController.active()){
+        toast(tr(
+            "Сначала отключите Outline",
+            "Disconnect Outline first"));
+        return;
+    }"""
+)
+
+start = activity.index(
+    'add(body,card("Outline",'
+)
+
+end = activity.index("\n", start)
+
+activity = activity[:start] + """
+    add(body,card("Outline",
+        tr("Встроенный протокол",
+           "Built-in protocol")),12);
+
+    add(body,button(
+        OutlineController.active()?
+        tr("Отключить Outline","Disconnect Outline"):
+        tr("Подключить Outline","Connect Outline"),
+        false,()->outlineToggle()),12);
+ }
+""" + activity[end:]
+
+activity = replace(
+    activity,
+    "void toggle(){",
+    """void toggle(){
+        if(OutlineController.active()){
+            outlineToggle();
+            return;
+        }
+"""
+)
+
+activity = replace(
+    activity,
+    "if(r==10&&s==RESULT_OK)connect();",
+    """if(r==10&&s==RESULT_OK)connect();
+       if(r==11&&s==RESULT_OK)connectOutline();"""
+)
+
+activity = replace(
+    activity,
+    "void update(){checkConnection();maybeRecover();",
+    """void update(){
+
+        if(OutlineController.active()){
+
+            if(status==null)return;
+
+            status.setText(app.busy?
+                tr("Выполняется","Working"):
+                "Outline");
+
+            status.setTextColor(TEAL);
+
+            actionText.setText(tr(
+                "Туннель Outline активен",
+                "Outline tunnel active"));
+
+            elapsed.setText("");
+
+            if(rxText!=null)rxText.setText("—");
+            if(txText!=null)txText.setText("—");
+
+            power.setEnabled(!app.busy);
+
+            if(powerMode!=1){
+                powerMode=1;
+                power.up=true;
+                power.invalidate();
+            }
+
+            return;
+        }
+
+        checkConnection();
+        maybeRecover();"""
+)
+
+activity = replace(
+    activity,
+    'regionName(displayedRegion()),"WireGuard",',
+    """OutlineController.active()?
+        "Outline":regionName(displayedRegion()),
+        OutlineController.active()?
+        "Shadowsocks":"WireGuard","""
+)
+
+vpn = replace(
+    vpn,
+    "void disconnect()throws Exception {",
+    """void disconnect()throws Exception {
+        OutlineController.disconnect(this);
+"""
+)
+
+vpn = replace(
+    vpn,
+    "GoBackend b=backend();",
+    """if(OutlineController.active())
+            throw new IllegalStateException(
+                "Disconnect Outline first");
+
+        GoBackend b=backend();"""
+)
+
+pairing = replace(
+    pairing,
+    "static void logout(VpnApp app)throws Exception {",
+    """static void logout(VpnApp app)throws Exception {
+        OutlineController.disconnect(app);
+"""
+)
+
+gradle = replace(
+    gradle,
+    "versionCode 13; versionName '0.4.9'",
+    "versionCode 14; versionName '0.5.0-alpha1'"
+)
+
+activity = activity.replace(
+    "0.4.9","0.5.0-alpha1"
+)
+
+a.write_text(activity)
+v.write_text(vpn)
+p.write_text(pairing)
+g.write_text(gradle)
+
+print("OUTLINE CONTROLLER INTEGRATED")
+print("OUTLINE UI INTEGRATED")
+print("VERSION 0.5.0-alpha1")
