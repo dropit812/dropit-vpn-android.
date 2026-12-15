@@ -162,6 +162,8 @@ jobs:
         shell: bash
         run: |
           cp experimental/outline/OutlineController.java app/src/main/java/su/dropit/vpn/
+          cp experimental/outline/AccountLogin.java app/src/main/java/su/dropit/vpn/
+          cp experimental/outline/AccountFlow.java app/src/main/java/su/dropit/vpn/
           python3 experimental/outline/integrate.py
 
       - name: Fix VPN manifest lint scope

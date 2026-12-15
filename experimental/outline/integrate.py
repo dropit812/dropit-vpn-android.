@@ -244,3 +244,78 @@ s = s.replace(old, old+'''
 ''',1)
 
 a.write_text(s)
+
+activity=a.read_text()
+pairing=p.read_text()
+gradle=g.read_text()
+
+marker=" void activation(){"
+
+assert activity.count(marker)==1
+
+activity=activity.replace(
+    marker,
+    Path("experimental/outline/account_ui.txt").read_text()
+    +"\n"+marker,1
+)
+
+activity=activity.replace(
+    marker,
+    marker+'''
+        add(body,button(
+            tr("Войти через Telegram","Sign in with Telegram"),
+            true,()->beginAccountLogin()),16);
+    ''',1
+)
+
+start=activity.index(" void login(){")
+end=activity.index("\n",start)
+
+activity=activity[:start]+'''
+ void login(){
+    show("activation");
+ }
+'''+activity[end:]
+
+marker='void account(){'
+assert activity.count(marker)==1
+
+activity=activity.replace(marker,marker+'''
+    if(app.account!=null){
+        String id=app.account.optString("account_id","");
+        if(!id.isEmpty())
+            add(body,text("DROPIT ID: "+id,12,MUTED,false),8);
+    }
+''',1)
+
+old='JSONObject a=request("me",null,token(app));'
+new='''JSONObject a;
+    try{
+        a=request("account/me",null,token(app));
+    }catch(ApiError e){
+        if(e.status!=404)throw e;
+        a=request("me",null,token(app));
+    }
+'''
+
+assert pairing.count(old)==1
+pairing=pairing.replace(old,new,1)
+
+activity=activity.replace(
+    "0.5.0-alpha1","0.5.0-alpha2"
+)
+
+gradle=gradle.replace(
+    "versionCode 14; versionName '0.5.0-alpha1'",
+    "versionCode 15; versionName '0.5.0-alpha2'"
+)
+
+assert "versionCode 15" in gradle
+
+a.write_text(activity)
+p.write_text(pairing)
+g.write_text(gradle)
+
+print("ACCOUNT UI: INTEGRATED")
+print("DROPIT ID: INTEGRATED")
+print("APP VERSION: 0.5.0-alpha2")

@@ -1,0 +1,164 @@
+
+ private final AccountFlow accountFlow=new AccountFlow();
+ private volatile int accountGeneration=0;
+ private android.app.AlertDialog accountDialog;
+
+ void beginAccountLogin(){
+    if(app.busy)return;
+
+    if(app.state==Tunnel.State.UP||
+       OutlineController.active()){
+        toast(tr("Сначала отключите VPN",
+                 "Disconnect VPN first"));
+        return;
+    }
+
+    final int generation=++accountGeneration;
+
+    app.busy=true;
+    update();
+
+    app.worker.execute(()->{
+        try{
+            accountFlow.start();
+            final String number=accountFlow.number();
+            final String url=accountFlow.url();
+
+            runOnUiThread(()->{
+                app.busy=false;
+
+                if(isDestroyed()||
+                   generation!=accountGeneration)return;
+
+                update();
+
+                accountDialog=new AlertDialog.Builder(this)
+                    .setTitle(tr("Подтверждение входа",
+                                 "Confirm sign-in"))
+                    .setMessage(tr(
+                        "Сравните код с кодом в Telegram:",
+                        "Compare this code in Telegram:")
+                        +"\n\n"+number)
+                    .setNegativeButton(
+                        tr("Отмена","Cancel"),
+                        (d,w)->cancelAccountLogin())
+                    .setPositiveButton(
+                        tr("Открыть Telegram","Open Telegram"),
+                        null)
+                    .create();
+
+                accountDialog.setOnCancelListener(
+                    d->cancelAccountLogin());
+
+                accountDialog.show();
+
+                accountDialog.getButton(-1)
+                    .setOnClickListener(v->open(url));
+
+                pollAccountLogin(generation);
+            });
+
+        }catch(Exception e){
+            runOnUiThread(()->{
+                app.busy=false;
+                if(!isDestroyed()){
+                    update();
+                    toast(tr("Не удалось начать вход",
+                             "Unable to start sign-in"));
+                }
+            });
+        }
+    });
+ }
+
+ void cancelAccountLogin(){
+    accountGeneration++;
+    app.worker.execute(()->accountFlow.cancel());
+ }
+
+ void pollAccountLogin(int generation){
+    h.postDelayed(()->{
+
+        if(isDestroyed()||
+           generation!=accountGeneration)return;
+
+        if(!foreground||app.busy){
+            pollAccountLogin(generation);
+            return;
+        }
+
+        app.busy=true;
+
+        app.worker.execute(()->{
+            String result;
+            JSONObject received=null;
+
+            try{
+                result=accountFlow.check();
+
+                if("CONFIRMED".equals(result)){
+                    if(generation!=accountGeneration)
+                        throw new java.io.IOException("Cancelled");
+
+                    received=accountFlow.complete();
+                    result="SUCCESS";
+                }
+            }catch(Pairing.ApiError e){
+                result=e.status==429?
+                    "RETRY":"ERROR";
+            }catch(Exception e){
+                result="ERROR";
+            }
+
+            final String state=result;
+            final JSONObject session=received;
+
+            runOnUiThread(()->{
+                app.busy=false;
+
+                if(isDestroyed()||
+                   generation!=accountGeneration)return;
+
+                if("PENDING".equals(state)||
+                   "RETRY".equals(state)){
+                    pollAccountLogin(generation);
+                    return;
+                }
+
+                if(accountDialog!=null)
+                    accountDialog.dismiss();
+
+                cancelAccountLogin();
+
+                if("SUCCESS".equals(state)){
+                    try{
+                        app.vault.put(
+                            "session",session.getString("token"));
+                        app.account=session.getJSONObject("account");
+                    }catch(Exception e){
+                        toast(tr("Ошибка сохранения входа",
+                                 "Unable to save session"));
+                        show("activation");
+                        return;
+                    }
+
+                    getPreferences(0).edit()
+                        .putBoolean("welcomed",true)
+                        .apply();
+
+                    show("home");
+
+                    toast(tr("Вход выполнен",
+                             "Signed in"));
+                }else{
+                    show("activation");
+
+                    toast(tr(
+                        "Вход не завершен. Повторите попытку.",
+                        "Sign-in incomplete. Try again."));
+                }
+            });
+        });
+
+    },3000);
+ }
