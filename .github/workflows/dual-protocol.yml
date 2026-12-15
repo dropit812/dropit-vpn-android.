@@ -1,12 +1,6 @@
 name: Build DROPIT Dual Protocol
 
-on:
-  workflow_dispatch:
-    inputs:
-      engine_run_id:
-        description: Successful Outline Engine workflow run ID
-        required: true
-        type: string
+on: [workflow_dispatch]
 
 permissions:
   contents: read
@@ -26,13 +20,44 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Download verified Outline Engine
-        uses: actions/download-artifact@v4
-        with:
-          name: DROPIT-Outline-Engine-AAR
-          path: outline-engine
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.engine_run_id }}
+      - name: Find and download Outline Engine
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          NAME="DROPIT-Outline-Engine-AAR"
+
+          RUNS=$(gh api             "repos/$GITHUB_REPOSITORY/actions/workflows/outline-engine.yml/runs?status=success&per_page=30"             --jq '.workflow_runs[].id')
+
+          FOUND=""
+
+          for RUN_ID in $RUNS; do
+            echo "Checking engine run: $RUN_ID"
+
+            ARTIFACT=$(gh api               "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts"               --jq '.artifacts[] | select(.name == "DROPIT-Outline-Engine-AAR" and .expired == false) | .id')
+
+            if [ -n "$ARTIFACT" ]; then
+              FOUND="$RUN_ID"
+              break
+            fi
+          done
+
+          if [ -z "$FOUND" ]; then
+            echo "ERROR: Outline Engine artifact not found"
+            exit 1
+          fi
+
+          echo "OUTLINE ENGINE RUN: $FOUND"
+
+          mkdir -p outline-engine
+
+          gh run download "$FOUND"             --repo "$GITHUB_REPOSITORY"             --name "$NAME"             --dir outline-engine
+
+          test -s outline-engine/tun2socks-0.0.1.aar
+
+          echo "OUTLINE ENGINE DOWNLOAD OK"
 
       - name: Verify Outline Engine
         shell: bash
