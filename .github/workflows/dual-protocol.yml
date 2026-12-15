@@ -1,0 +1,129 @@
+name: Build DROPIT Dual Protocol
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_run_id:
+        description: Successful Outline Engine workflow run ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download verified Outline Engine
+        uses: actions/download-artifact@v4
+        with:
+          name: DROPIT-Outline-Engine-AAR
+          path: outline-engine
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.engine_run_id }}
+
+      - name: Verify Outline Engine
+        shell: bash
+        run: |
+          cd outline-engine
+          sha256sum -c SHA256SUMS
+
+          test "$(cat SOURCE_REVISION)" = \
+          "0dfd4a26022063195511fb2d0ea67614d82a6b6c"
+
+          echo "982b14d0578bed32bbd790e6a474c8ee83a9f65dbc78dab8748bdbb96329f3ca  tun2socks-0.0.1.aar" \
+          | sha256sum -c -
+
+          unzip -t tun2socks-0.0.1.aar
+
+          echo "OUTLINE ENGINE VERIFIED"
+
+      - name: Prepare experimental Android build
+        shell: bash
+        run: |
+          mkdir -p app/libs
+          mkdir -p app/src/main/assets/licenses
+
+          cp outline-engine/tun2socks-0.0.1.aar \
+             app/libs/
+
+          cp outline-engine/OUTLINE-LICENSE.txt \
+             app/src/main/assets/licenses/
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p=Path("app/build.gradle")
+          s=p.read_text()
+
+          assert s.count("minSdk 26")==1
+          assert s.count("dependencies {")==1
+
+          s=s.replace("minSdk 26","minSdk 29")
+
+          s=s.replace(
+              "dependencies {",
+              "dependencies {\n    implementation files('libs/tun2socks-0.0.1.aar')",
+              1
+          )
+
+          p.write_text(s)
+          PY
+
+          echo "DUAL PROTOCOL BUILD PREPARED"
+
+      - name: Prepare Android SDK
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+
+          set +o pipefail
+          yes | "$MANAGER" --licenses
+          set -o pipefail
+
+          "$MANAGER" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Build compatibility APK
+        run: |
+          gradle --no-daemon \
+            :app:assembleDebug \
+            :app:lintDebug
+
+      - name: Verify APK native libraries
+        shell: bash
+        run: |
+          APK="$(find app/build/outputs/apk/debug \
+            -name '*.apk' -print -quit)"
+
+          test -s "$APK"
+
+          unzip -Z1 "$APK" | grep 'libgojni.so'
+
+          unzip -Z1 "$APK" | grep 'libwg-go.so'
+
+          echo "BOTH NATIVE ENGINES PRESENT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DROPIT-Dual-Protocol-Compatibility-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
