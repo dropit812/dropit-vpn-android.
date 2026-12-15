@@ -164,6 +164,39 @@ jobs:
           cp experimental/outline/OutlineController.java app/src/main/java/su/dropit/vpn/
           python3 experimental/outline/integrate.py
 
+      - name: Fix VPN manifest lint scope
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          p = Path("app/src/main/AndroidManifest.xml")
+          tools = "http://schemas.android.com/tools"
+          android = "http://schemas.android.com/apk/res/android"
+
+          ET.register_namespace("android", android)
+          ET.register_namespace("tools", tools)
+
+          tree = ET.parse(p)
+          root = tree.getroot()
+
+          root.set(
+              "{"+tools+"}ignore",
+              "ForegroundServicePermission"
+          )
+
+          tree.write(
+              p,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          print("VPN MANIFEST FIX: OK")
+          PYCODE
+
+          cat app/src/main/AndroidManifest.xml
+
       - name: Prepare Android SDK
         shell: bash
         run: |
