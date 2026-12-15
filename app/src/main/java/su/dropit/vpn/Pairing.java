@@ -38,7 +38,8 @@ final class Pairing {
 
     static String fetchAuto(VpnApp app)throws Exception {
         Exception last=null;
-        for(String region:new String[]{"de","nl"}){
+        LivePing.refresh();
+        for(String region:LivePing.order()){
             try{
                 fetch(app,region);
                 return region;
