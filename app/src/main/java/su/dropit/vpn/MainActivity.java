@@ -59,10 +59,12 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
 
  String selectedRegion(){
     String r=getPreferences(0).getString("region","de");
-    return "nl".equals(r)?"nl":"de";
+    return "auto".equals(r)?"auto":("nl".equals(r)?"nl":"de");
  }
 
  String regionName(String r){
+    if("auto".equals(r))
+        return "Smart Connect";
     return "nl".equals(r)?
         tr("Нидерланды","Netherlands"):
         tr("Германия","Germany");
@@ -106,6 +108,12 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
  void activation(){heading("key",tr("Введите код входа","Enter sign-in code"),tr("Получите /app_login в Telegram. Код действует 5 минут.","Get /app_login in Telegram. The code expires in 5 minutes."));add(body,button(tr("Открыть Telegram-бот","Open Telegram bot"),false,()->open("https://t.me/dropit_vpn_bot")),24);EditText input=new EditText(this);input.setSingleLine(true);input.setHint(tr("Код из Telegram","Telegram code"));input.setInputType(129);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(256)});input.setPadding(dp(14),dp(10),dp(14),dp(10));input.setBackground(shape(WHITE,14,LINE));add(body,input,14);add(body,button(tr("Активировать","Activate"),true,()->{if(app.busy||app.state==Tunnel.State.UP){toast(tr("Сначала отключите VPN","Disconnect VPN first"));return;}String code=input.getText().toString().trim();if(code.isEmpty()){toast(tr("Введите код","Enter code"));return;}input.setText("");task(()->{Pairing.login(app,code);runOnUiThread(()->{page="home";getPreferences(0).edit().putBoolean("welcomed",true).apply();});},true);}),12);}
 
  void servers(){LinearLayout filters=new LinearLayout(this);String[] keys={"all","favorites","recent"};String[] labels={tr("Все","All"),tr("Избранное","Favorites"),tr("Недавние","Recent")};for(int i=0;i<3;i++){final String key=keys[i];Button b=button(labels[i],serverFilter.equals(key),()->{serverFilter=key;show("servers");});b.setTextSize(11);b.setMinHeight(0);filters.addView(b,new LinearLayout.LayoutParams(0,dp(38),1));}add(body,filters,8);if(!serverFilter.equals("all")){add(body,text(tr("Список пока недоступен","List not available yet"),14,MUTED,false),20);return;}add(body,text(tr("Рекомендуемый","Recommended"),14,INK,true),20);add(body,rowCard("shield",
+        "Smart Connect",
+        selectedRegion().equals("auto")?
+        tr("Выбран · Автоматически","Selected · Automatic"):
+        tr("Автоматический выбор","Automatic selection"),
+        ()->selectRegion("auto")),8);
+    add(body,rowCard("shield",
         tr("Германия","Germany"),
         selectedRegion().equals("de")?
             tr("Выбран · WireGuard","Selected · WireGuard"):
@@ -117,7 +125,7 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
             tr("Выбран · Закрытая бета","Selected · Private beta"):
             tr("WireGuard · Закрытая бета","WireGuard · Private beta"),
         ()->selectRegion("nl")),8);add(body,text(tr("Все протоколы","All protocols"),14,INK,true),20);add(body,card("Outline",tr("Ключ доступен через API. В этой версии нужен отдельный клиент Outline.","Key available via API. This version requires the separate Outline client.")),12);add(body,button(tr("Получить ключ Outline","Get Outline key"),false,()->task(()->{String k=Pairing.outline(app);runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle("Outline").setMessage(tr("Скопируйте ключ в официальный клиент Outline. Не передавайте его другим.","Copy the key into the official Outline client. Do not share it.")).setPositiveButton(tr("Копировать","Copy"),(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);ClipData clip=ClipData.newPlainText("Outline",k);if(Build.VERSION.SDK_INT>=24){PersistableBundle extras=new PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(extras);}cm.setPrimaryClip(clip);}).setNegativeButton(tr("Закрыть","Close"),null).show();});},false)),12);}
- void account(){heading("user",tr("Мой аккаунт","My Account"),subscriptionLabel());add(body,rowCard("card",tr("Подписка","Subscription"),tr("Управление тарифом","Manage your plan"),()->show("plans")),18);add(body,rowCard("key",tr("Код активации","Activation Code"),tr("Войти через Telegram","Sign in via Telegram"),()->show("activation")),6);add(body,rowCard("settings",tr("Настройки","App Settings"),tr("Язык и параметры","Language and preferences"),()->show("settings")),6);add(body,rowCard("shield",tr("Конфиденциальность","Privacy"),tr("Данные и разрешения","Data and permissions"),()->new AlertDialog.Builder(this).setTitle(tr("Конфиденциальность","Privacy")).setMessage(tr("Для VPN требуется системное разрешение. Токен хранится с шифрованием Android Keystore.","VPN requires system consent. The token is encrypted using Android Keystore.")).setPositiveButton("OK",null).show()),6);add(body,rowCard("help",tr("Поддержка","Support"),tr("Помощь и связь","Help and contact"),()->show("help")),6);add(body,rowCard("info",tr("О приложении","About"),"0.4.4 · BETA",()->new AlertDialog.Builder(this).setTitle("DROPIT VPN").setMessage("0.4.4 · BETA").setPositiveButton("OK",null).show()),6);}
+ void account(){heading("user",tr("Мой аккаунт","My Account"),subscriptionLabel());add(body,rowCard("card",tr("Подписка","Subscription"),tr("Управление тарифом","Manage your plan"),()->show("plans")),18);add(body,rowCard("key",tr("Код активации","Activation Code"),tr("Войти через Telegram","Sign in via Telegram"),()->show("activation")),6);add(body,rowCard("settings",tr("Настройки","App Settings"),tr("Язык и параметры","Language and preferences"),()->show("settings")),6);add(body,rowCard("shield",tr("Конфиденциальность","Privacy"),tr("Данные и разрешения","Data and permissions"),()->new AlertDialog.Builder(this).setTitle(tr("Конфиденциальность","Privacy")).setMessage(tr("Для VPN требуется системное разрешение. Токен хранится с шифрованием Android Keystore.","VPN requires system consent. The token is encrypted using Android Keystore.")).setPositiveButton("OK",null).show()),6);add(body,rowCard("help",tr("Поддержка","Support"),tr("Помощь и связь","Help and contact"),()->show("help")),6);add(body,rowCard("info",tr("О приложении","About"),"0.4.5 · BETA",()->new AlertDialog.Builder(this).setTitle("DROPIT VPN").setMessage("0.4.5 · BETA").setPositiveButton("OK",null).show()),6);}
  void settings(){heading("settings",tr("Настройки","App Settings"),tr("Язык приложения","App language"));add(body,button("Русский",!en,()->language(false)),12);add(body,button("English",en,()->language(true)),8);if(hasSession()){add(body,button(tr("Обновить подписку","Refresh subscription"),false,()->task(()->Pairing.refresh(app),true)),12);add(body,button(tr("Выйти из всех сессий","Sign out of all sessions"),false,()->new AlertDialog.Builder(this).setMessage(tr("Завершить все сессии приложения?","Revoke all app sessions?")).setPositiveButton(tr("Выйти","Sign out"),(d,w)->task(()->{app.disconnect();Pairing.logout(app);},true)).setNegativeButton(tr("Отмена","Cancel"),null).show()),8);}add(body,button(tr("Приветственный экран","Welcome screen"),false,()->show("welcome")),12);}
  void language(boolean v){en=v;getPreferences(0).edit().putBoolean("english",v).apply();show(page);}
  void help(){heading("help",tr("Чем можем помочь?","How can we help?"),tr("Ответы на вопросы и связь с нашей командой.","Get answers and contact our support team."));add(body,rowCard("card",tr("Центр помощи","Help Center"),tr("Инструкции и ответы","Guides and common questions"),()->open("https://t.me/dropitvpn")),24);add(body,rowCard("help",tr("Сообщить о проблеме","Report a Problem"),tr("Используйте /support в боте","Use /support in the bot"),()->open("https://t.me/dropit_vpn_bot")),7);add(body,rowCard("user",tr("Связаться с поддержкой","Contact Support"),"@dropit_vpn_bot",()->open("https://t.me/dropit_vpn_bot")),7);}
@@ -126,13 +134,19 @@ getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.Layout
  void update(){if(status==null)return;boolean up=app.state==Tunnel.State.UP;status.setText(app.busy?tr("Выполняется…","Working…"):up?tr("Подключено","Connected"):tr("Не подключено","Disconnected"));status.setTextColor(up?TEAL:INK);power.setEnabled(!app.busy);int mode=up?1:0;if(mode!=powerMode){powerMode=mode;power.up=up;power.invalidate();}long sec=up&&app.connectedSince>0?Math.max(0,(SystemClock.elapsedRealtime()-app.connectedSince)/1000):0;elapsed.setText(String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60));sampleSpeed();actionText.setText(up?tr("Туннель активен · интернет не проверен","Tunnel active · internet not verified"):tr("Нажмите для подключения","Tap to connect"));}
  void toggle(){if(app.busy)return;if(app.state==Tunnel.State.UP){task(()->app.disconnect(),true);return;}if(!hasSession()){login();return;}new AlertDialog.Builder(this).setTitle(tr("Разрешение VPN","VPN permission")).setMessage(tr("DROPIT VPN направляет трафик через зашифрованный туннель согласно серверному профилю.","DROPIT VPN routes traffic through an encrypted tunnel according to the server profile.")).setNegativeButton(tr("Отмена","Cancel"),null).setPositiveButton(tr("Продолжить","Continue"),(d,w)->{Intent i=VpnService.prepare(this);if(i!=null)startActivityForResult(i,10);else connect();}).show();}
  void connect(){
-        final String region=selectedRegion();
+        final String selected=selectedRegion();
         task(()->{
+            String region=selected;
             try{
-                Pairing.fetch(app,region);
+                if("auto".equals(selected)){
+                    region=Pairing.fetchAuto(app);
+                }else{
+                    Pairing.fetch(app,region);
+                }
                 app.connect(region);
             }finally{
-                app.vault.remove(region);
+                app.vault.remove("de");
+                app.vault.remove("nl");
             }
         },true);
     }

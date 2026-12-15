@@ -35,6 +35,25 @@ final class Pairing {
         if(!"wireguard".equals(p.getString("protocol"))||!"OK".equals(p.getString("status"))||p.getLong("expires_at")<=now)throw new IOException("profile");
         String raw=p.getString("config");VpnApp.parse(raw);app.vault.put(region,raw);
     }
+
+    static String fetchAuto(VpnApp app)throws Exception {
+        Exception last=null;
+        for(String region:new String[]{"de","nl"}){
+            try{
+                fetch(app,region);
+                return region;
+            }catch(ApiError e){
+                app.vault.remove(region);
+                if(e.status==401)throw e;
+                last=e;
+            }catch(Exception e){
+                app.vault.remove(region);
+                last=e;
+            }
+        }
+        throw new IOException("No available profile",last);
+    }
+
     static String outline(VpnApp app)throws Exception {JSONObject p=request("profile",new JSONObject(),token(app));String k=p.getString("key");if(!k.startsWith("ss://")||p.getLong("expires_at")<=System.currentTimeMillis()/1000)throw new IOException("profile");return k;}
     static void logout(VpnApp app)throws Exception {try{request("auth/logout",new JSONObject(),token(app));}finally{app.vault.remove("session");app.vault.remove("server");app.vault.remove("de");app.vault.remove("nl");app.account=null;}}
 }
