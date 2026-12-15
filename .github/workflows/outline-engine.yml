@@ -1,0 +1,113 @@
+name: Build DROPIT Outline Engine
+
+on: [workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  outline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout Outline source
+        uses: actions/checkout@v5
+        with:
+          repository: OutlineFoundation/outline-apps
+          ref: 0dfd4a26022063195511fb2d0ea67614d82a6b6c
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.10'
+          cache: true
+
+      - name: Prepare Android NDK
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+
+          set +o pipefail
+          yes | "$MANAGER" --licenses
+          set -o pipefail
+
+          "$MANAGER" \
+            "platforms;android-29" \
+            "ndk;28.2.13676358"
+
+          echo "ANDROID_NDK_HOME=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Prepare Go Mobile
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/outline-bin"
+
+          go version
+          go mod download
+          go mod verify
+
+          go build \
+            -o "$RUNNER_TEMP/outline-bin/" \
+            golang.org/x/mobile/cmd/gomobile \
+            golang.org/x/mobile/cmd/gobind
+
+          echo "$RUNNER_TEMP/outline-bin" >> "$GITHUB_PATH"
+
+      - name: Build native Outline AAR
+        shell: bash
+        env:
+          GODEBUG: gotypesalias=0
+          CGO_CFLAGS: '-fstack-protector-strong -g'
+        run: |
+          mkdir -p output/dropit-outline
+
+          gomobile bind \
+            -ldflags='-extldflags=-Wl,-z,max-page-size=16384' \
+            -target=android \
+            -androidapi 29 \
+            -o output/dropit-outline/tun2socks-0.0.1.aar \
+            ./client/go/outline/platerrors \
+            ./client/go/outline/tun2socks \
+            ./client/go/outline
+
+      - name: Verify native library
+        shell: bash
+        run: |
+          cd output/dropit-outline
+
+          test -s tun2socks-0.0.1.aar
+
+          unzip -t tun2socks-0.0.1.aar
+
+          unzip -l tun2socks-0.0.1.aar
+
+          unzip -Z1 tun2socks-0.0.1.aar \
+            | grep -Fx 'classes.jar'
+
+          unzip -Z1 tun2socks-0.0.1.aar \
+            | grep -Fx 'jni/arm64-v8a/libgojni.so'
+
+          sha256sum tun2socks-0.0.1.aar > SHA256SUMS
+
+          git rev-parse HEAD > SOURCE_REVISION
+
+          cp ../../LICENSE OUTLINE-LICENSE.txt
+
+          ls -lh
+
+          echo "OUTLINE ENGINE BUILD OK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DROPIT-Outline-Engine-AAR
+          path: output/dropit-outline/
+          if-no-files-found: error
+          retention-days: 30
