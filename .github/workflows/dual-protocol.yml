@@ -130,7 +130,9 @@ jobs:
                   android:name=".DropitOutlineService"
                   android:permission="android.permission.BIND_VPN_SERVICE"
                   android:exported="false"
-                  android:foregroundServiceType="systemExempted">
+                  android:foregroundServiceType="systemExempted"
+                  xmlns:tools="http://schemas.android.com/tools"
+                  tools:ignore="ForegroundServicePermission">
                   <intent-filter>
                       <action android:name="android.net.VpnService"/>
                   </intent-filter>
