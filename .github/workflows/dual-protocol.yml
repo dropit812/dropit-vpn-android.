@@ -109,6 +109,53 @@ jobs:
 
           echo "DUAL PROTOCOL BUILD PREPARED"
 
+      - name: Integrate DROPIT Outline Service
+        shell: bash
+        run: |
+          cp experimental/outline/DropitOutlineService.java app/src/main/java/su/dropit/vpn/
+
+          python3 - <<'PYCODE'
+          from pathlib import Path
+
+          p=Path("app/src/main/AndroidManifest.xml")
+          s=p.read_text()
+
+          permissions='''
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+          '''
+
+          service='''
+              <service
+                  android:name=".DropitOutlineService"
+                  android:permission="android.permission.BIND_VPN_SERVICE"
+                  android:exported="false"
+                  android:foregroundServiceType="systemExempted">
+                  <intent-filter>
+                      <action android:name="android.net.VpnService"/>
+                  </intent-filter>
+                  <meta-data
+                      android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                      android:value="false"/>
+              </service>
+          '''
+
+          assert s.count("<application ")==1
+          assert s.count("</application>")==1
+
+          s=s.replace(
+              "<application ",
+              permissions+"<application ",1)
+
+          s=s.replace(
+              "</application>",
+              service+"</application>",1)
+
+          p.write_text(s)
+          PYCODE
+
+          echo "OUTLINE VPN SERVICE INTEGRATED"
+
       - name: Prepare Android SDK
         shell: bash
         run: |
