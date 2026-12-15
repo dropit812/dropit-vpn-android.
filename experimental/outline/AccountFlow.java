@@ -30,10 +30,10 @@ final class AccountFlow {
         return login.status();
     }
 
-    synchronized JSONObject complete()
+    synchronized JSONObject complete(VpnApp app)
         throws Exception {
 
-        JSONObject result=login.complete();
+        JSONObject result=login.complete(SessionManager.device(app));
 
         String token=result.getString("access_token");
 
@@ -46,7 +46,7 @@ final class AccountFlow {
         login=null;
 
         return new JSONObject()
-            .put("token",token)
+            .put("credentials",result)
             .put("account",account);
     }
 

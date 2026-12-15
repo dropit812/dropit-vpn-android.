@@ -319,3 +319,47 @@ g.write_text(gradle)
 print("ACCOUNT UI: INTEGRATED")
 print("DROPIT ID: INTEGRATED")
 print("APP VERSION: 0.5.0-alpha2")
+
+# SESSION ALPHA3
+
+pairing = Path("app/src/main/java/su/dropit/vpn/Pairing.java")
+src = pairing.read_text()
+
+old = 'static String token(VpnApp app)throws Exception {String t=app.vault.get("session");if(t==null)throw new ApiError(401);return t;}'
+
+new = 'static String token(VpnApp app)throws Exception {return SessionManager.token(app);}'
+
+assert src.count(old)==1
+src=src.replace(old,new,1)
+
+assert 'app.vault.remove("session")' in src
+
+src=src.replace(
+    'app.vault.remove("session")',
+    'SessionManager.clear(app)'
+)
+
+pairing.write_text(src)
+
+activity=Path("app/src/main/java/su/dropit/vpn/MainActivity.java")
+src=activity.read_text()
+
+assert 'app.vault.remove("session")' in src
+
+src=src.replace(
+    'app.vault.remove("session")',
+    'SessionManager.clear(app)'
+)
+
+activity.write_text(src)
+
+build=Path("app/build.gradle")
+src=build.read_text()
+
+old="versionCode 15; versionName '0.5.0-alpha2'"
+new="versionCode 16; versionName '0.5.0-alpha3'"
+
+assert src.count(old)==1
+build.write_text(src.replace(old,new,1))
+
+print("SESSION ALPHA3 INTEGRATED")

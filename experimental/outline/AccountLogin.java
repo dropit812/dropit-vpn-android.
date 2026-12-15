@@ -50,9 +50,10 @@ final class AccountLogin {
             .getString("status");
     }
 
-    JSONObject complete()throws Exception{
+    JSONObject complete(String deviceId)throws Exception{
         return Pairing.request(
-            "auth/complete",body(),null);
+            "auth/complete/device",
+            body().put("device_id",deviceId),null);
     }
 
     String telegramUrl(){

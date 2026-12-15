@@ -100,7 +100,7 @@
                     if(generation!=accountGeneration)
                         throw new java.io.IOException("Cancelled");
 
-                    received=accountFlow.complete();
+                    received=accountFlow.complete(app);
                     result="SUCCESS";
                 }
             }catch(Pairing.ApiError e){
@@ -132,8 +132,8 @@
 
                 if("SUCCESS".equals(state)){
                     try{
-                        app.vault.put(
-                            "session",session.getString("token"));
+                        SessionManager.save(
+                            app,session.getJSONObject("credentials"));
                         app.account=session.getJSONObject("account");
                     }catch(Exception e){
                         toast(tr("Ошибка сохранения входа",
