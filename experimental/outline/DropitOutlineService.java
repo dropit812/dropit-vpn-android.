@@ -80,7 +80,10 @@ public final class DropitOutlineService extends VpnService {
 
             OutlineController.stage="O02_CLIENT";
             NewClientResult result=
-                config.new_("dropit-outline",key);
+                config.new_("dropit-outline",
+                    new org.json.JSONObject()
+                        .put("transport",key.trim())
+                        .toString());
 
             if(result.getError()!=null||
                result.getClient()==null)
