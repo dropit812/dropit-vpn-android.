@@ -70,6 +70,7 @@ public final class DropitOutlineService extends VpnService {
             throw new IOException("VPN permission required");
 
         try{
+            OutlineController.stage="O01_NOTIFICATION";
             startNotification();
 
             ClientConfig config=new ClientConfig();
@@ -77,6 +78,7 @@ public final class DropitOutlineService extends VpnService {
             config.setDataDir(
                 getFilesDir().getAbsolutePath());
 
+            OutlineController.stage="O02_CLIENT";
             NewClientResult result=
                 config.new_("dropit-outline",key);
 
@@ -97,11 +99,13 @@ public final class DropitOutlineService extends VpnService {
             if(Build.VERSION.SDK_INT>=29)
                 builder.setMetered(false);
 
+            OutlineController.stage="O03_TUN";
             tun=builder.establish();
 
             if(tun==null)
                 throw new IOException("TUN setup failed");
 
+            OutlineController.stage="O04_REMOTE";
             ConnectRemoteDeviceResult device=
                 Tun2socks.connectRemoteDevice(
                     result.getClient());
@@ -113,10 +117,12 @@ public final class DropitOutlineService extends VpnService {
 
             remote=device.getDevice();
 
+            OutlineController.stage="O05_HEALTH";
             if(remote.getHealthStatus()!=null)
                 throw new IOException(
                     "Outline health check failed");
 
+            OutlineController.stage="O06_RELAY";
             if(Tun2socks.goRelayTraffic(
                 tun.getFd(),remote)!=null)
                 throw new IOException(

@@ -207,3 +207,40 @@ g.write_text(gradle)
 print("OUTLINE CONTROLLER INTEGRATED")
 print("OUTLINE UI INTEGRATED")
 print("VERSION 0.5.0-alpha1")
+
+s = a.read_text()
+
+old = "String key=Pairing.outline(app);"
+assert s.count(old)==1
+
+s = s.replace(old, '''
+        OutlineController.failure="";
+        OutlineController.stage="O00_API";
+        try {
+        String key=Pairing.outline(app);
+''',1)
+
+old = "OutlineController.connect(app,key);"
+assert s.count(old)==1
+
+s = s.replace(old, '''
+        OutlineController.connect(app,key);
+        } catch(Exception|LinkageError e) {
+            OutlineController.failure =
+                OutlineController.stage+" / "+
+                e.getClass().getSimpleName();
+            throw e;
+        }
+''',1)
+
+old = 'msg=tr("Ошибка сети или профиля","Network or profile error");'
+assert s.count(old)==1
+
+s = s.replace(old, old+'''
+    if(!OutlineController.failure.isEmpty()){
+        msg=OutlineController.failure;
+        OutlineController.failure="";
+    }
+''',1)
+
+a.write_text(s)

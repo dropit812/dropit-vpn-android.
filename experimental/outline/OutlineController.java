@@ -11,6 +11,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 final class OutlineController {
+    static volatile String stage="O00";
+    static volatile String failure="";
 
     private static volatile DropitOutlineService service;
     private static ServiceConnection connection;
@@ -27,6 +29,7 @@ final class OutlineController {
 
         disconnect(ctx);
 
+        stage="O00_BIND";
         CountDownLatch ready=new CountDownLatch(1);
 
         ServiceConnection link=new ServiceConnection(){
