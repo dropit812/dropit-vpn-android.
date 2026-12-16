@@ -363,3 +363,75 @@ assert src.count(old)==1
 build.write_text(src.replace(old,new,1))
 
 print("SESSION ALPHA3 INTEGRATED")
+
+# DEVICE ALPHA4
+
+activity=Path("app/src/main/java/su/dropit/vpn/MainActivity.java")
+src=activity.read_text()
+
+assert "0.5.0-alpha2" in src
+
+activity.write_text(
+    src.replace("0.5.0-alpha2","0.5.0-alpha4")
+)
+
+build=Path("app/build.gradle")
+src=build.read_text()
+
+old="versionCode 16; versionName '0.5.0-alpha3'"
+new="versionCode 17; versionName '0.5.0-alpha4'"
+
+assert src.count(old)==1
+build.write_text(src.replace(old,new,1))
+
+print("APP VERSION: 0.5.0-alpha4")
+
+# DEVICE MANAGEMENT UI
+
+activity=Path("app/src/main/java/su/dropit/vpn/MainActivity.java")
+src=activity.read_text()
+
+old='case "settings":settings();break;'
+assert src.count(old)==1
+
+src=src.replace(
+    old,
+    old+'case "devices":devices();break;',1)
+
+old='case "settings":return tr("Настройки","App Settings");'
+assert src.count(old)==1
+
+src=src.replace(
+    old,
+    old+'case "devices":return tr("Мои устройства","My devices");',1)
+
+marker='void settings(){'
+assert src.count(marker)==1
+
+ui=Path("experimental/outline/devices_ui.txt").read_text()
+src=src.replace(marker,ui+marker,1)
+
+old='if(hasSession()){add(body,button(tr("Обновить подписку"'
+
+new='if(hasSession()){add(body,button(tr("Мои устройства","My devices"),false,()->show("devices")),12);add(body,button(tr("Обновить подписку"'
+
+assert src.count(old)==1
+src=src.replace(old,new,1)
+
+activity.write_text(src)
+
+print("DEVICE MANAGEMENT UI: INTEGRATED")
+
+# DEVICE AUTO LOAD
+
+activity=Path("app/src/main/java/su/dropit/vpn/MainActivity.java")
+src=activity.read_text()
+
+old='case "devices":devices();break;'
+
+new='case "devices":devices();body.post(()->{if("devices".equals(page)&&!isFinishing()&&!isDestroyed())loadDevices();});break;'
+
+assert src.count(old)==1
+activity.write_text(src.replace(old,new,1))
+
+print("DEVICE AUTO LOAD: ENABLED")

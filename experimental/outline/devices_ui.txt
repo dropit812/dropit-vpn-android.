@@ -1,0 +1,164 @@
+
+ void devices(){
+    heading("shield",
+        tr("Мои устройства","My devices"),
+        tr("Управление сессиями DROPIT ID",
+           "Manage DROPIT ID sessions"));
+
+    add(body,button(
+        tr("Обновить список","Refresh list"),
+        true,()->loadDevices()),16);
+
+    add(body,button(
+        tr("Выйти из всех сессий",
+           "Sign out of all sessions"),
+        false,()->new AlertDialog.Builder(this)
+        .setMessage(tr(
+            "Завершить все сессии приложения?",
+            "Revoke all app sessions?"))
+        .setPositiveButton(tr("Выйти","Sign out"),
+            (d,w)->task(()->{
+                app.disconnect();
+                Pairing.logout(app);
+            },true))
+        .setNegativeButton(
+            tr("Отмена","Cancel"),null)
+        .show()),8);
+
+    add(body,button(
+        tr("Назад","Back"),
+        false,()->show("settings")),12);
+ }
+
+ void loadDevices(){
+    if(app.busy)return;
+
+    app.busy=true;
+    update();
+
+    app.worker.execute(()->{
+        try{
+            org.json.JSONArray items=DeviceManager.list(app);
+            String current=DeviceManager.current(app);
+
+            runOnUiThread(()->{
+                app.busy=false;
+
+                if(isFinishing()||isDestroyed())return;
+                if(!"devices".equals(page))return;
+
+                renderDevices(items,current);
+                update();
+            });
+
+        }catch(Exception e){
+            int status=e instanceof Pairing.ApiError
+                ?((Pairing.ApiError)e).status:0;
+
+            if(status==401){
+                SessionManager.clear(app);
+                app.account=null;
+            }
+
+            runOnUiThread(()->{
+                app.busy=false;
+
+                if(isFinishing()||isDestroyed())return;
+
+                if(status==401){
+                    toast(tr(
+                        "Сессия истекла. Войдите снова.",
+                        "Session expired. Sign in again."));
+                    show("activation");
+                    return;
+                }
+
+                if(!"devices".equals(page))return;
+
+                if(status==403){
+                    toast(tr(
+                        "Доступ ограничен",
+                        "Access restricted"));
+                }else if(status==429){
+                    toast(tr(
+                        "Повторите немного позже",
+                        "Try again later"));
+                }else{
+                    toast(tr(
+                        "Не удалось загрузить устройства",
+                        "Unable to load devices"));
+                }
+
+                update();
+            });
+        }
+    });
+ }
+
+ void renderDevices(
+    org.json.JSONArray items,String current){
+
+    body.removeAllViews();
+    devices();
+
+    if(current.isEmpty()){
+        add(body,text(tr(
+            "Используется старая авторизация",
+            "Legacy authorization is in use"),
+            14,MUTED,false),12);
+    }
+
+    if(items.length()==0){
+        add(body,text(tr(
+            "Нет активных сессий устройств",
+            "No active device sessions"),
+            14,MUTED,false),12);
+    }
+
+    for(int i=0;i<items.length();i++){
+        org.json.JSONObject item=items.optJSONObject(i);
+        if(item==null)continue;
+
+        final String sid=item.optString("session_id");
+
+        if(!sid.matches("[a-f0-9]{32}"))continue;
+
+        boolean own=sid.equals(current);
+
+        long updated=item.optLong("updated_at");
+
+        String date=java.text.DateFormat
+            .getDateTimeInstance()
+            .format(new java.util.Date(updated*1000L));
+
+        String title=own
+            ?tr("Текущее устройство","Current device")
+            :tr("Другая сессия","Other session");
+
+        add(body,text(title,16,INK,true),18);
+
+        add(body,text(
+            tr("Обновление сессии: ","Session updated: ")
+            +date,13,MUTED,false),5);
+
+        if(!own&&!current.isEmpty()){
+            add(body,button(
+                tr("Завершить сессию","Revoke session"),
+                false,()->confirmDeviceRevoke(sid)),8);
+        }
+    }
+ }
+
+ void confirmDeviceRevoke(String sid){
+    new AlertDialog.Builder(this)
+        .setTitle(tr(
+            "Завершение сессии","Revoke session"))
+        .setMessage(tr(
+            "Отозвать авторизацию этого устройства?",
+            "Revoke authorization for this device?"))
+        .setPositiveButton(tr("Завершить","Revoke"),
+            (d,w)->task(()->DeviceManager.revoke(app,sid),true))
+        .setNegativeButton(
+            tr("Отмена","Cancel"),null)
+        .show();
+ }
